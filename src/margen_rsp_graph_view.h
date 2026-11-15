@@ -21,7 +21,9 @@ class MargenRspGraphView : public Node2D {
 	std::vector<Vector2> layout_positions;
 
 	Vector2 margen_layout_to_canvas(const MargenVec2 &p) const;
-	String direction_label(const MargenIVec3 &direction) const;
+	/// Center of the project display box (top-left is world origin).
+	Vector2 project_display_center() const;
+	void center_on_display();
 
 protected:
 	static void _bind_methods();

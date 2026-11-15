@@ -2,22 +2,13 @@
 
 #include <margen.h>
 
-#include <godot_cpp/classes/font.hpp>
-#include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/math_defs.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 using namespace godot;
-
-namespace {
-
-bool ivec3_eq(const MargenIVec3 &a, int32_t x, int32_t y, int32_t z) {
-	return a.x == x && a.y == y && a.z == z;
-}
-
-} // namespace
 
 void MargenRspGraphView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("generate"), &MargenRspGraphView::generate);
@@ -48,26 +39,27 @@ Vector2 MargenRspGraphView::margen_layout_to_canvas(const MargenVec2 &p) const {
 	return Vector2(p.x, -p.y);
 }
 
-String MargenRspGraphView::direction_label(const MargenIVec3 &direction) const {
-	if (ivec3_eq(direction, MARGEN_RSP_DIR_NORTH_X, MARGEN_RSP_DIR_NORTH_Y, MARGEN_RSP_DIR_NORTH_Z)) {
-		return "N";
+Vector2 MargenRspGraphView::project_display_center() const {
+	// The 2D editor's display bounding box is the project window size with its
+	// top-left at world (0,0). get_viewport_rect() is the editor canvas, not that box.
+	ProjectSettings *settings = ProjectSettings::get_singleton();
+	int width = 1152;
+	int height = 648;
+	if (settings != nullptr) {
+		width = settings->get_setting("display/window/size/viewport_width", 1152);
+		height = settings->get_setting("display/window/size/viewport_height", 648);
+		if (width <= 0) {
+			width = 1152;
+		}
+		if (height <= 0) {
+			height = 648;
+		}
 	}
-	if (ivec3_eq(direction, MARGEN_RSP_DIR_SOUTH_X, MARGEN_RSP_DIR_SOUTH_Y, MARGEN_RSP_DIR_SOUTH_Z)) {
-		return "S";
-	}
-	if (ivec3_eq(direction, MARGEN_RSP_DIR_EAST_X, MARGEN_RSP_DIR_EAST_Y, MARGEN_RSP_DIR_EAST_Z)) {
-		return "E";
-	}
-	if (ivec3_eq(direction, MARGEN_RSP_DIR_WEST_X, MARGEN_RSP_DIR_WEST_Y, MARGEN_RSP_DIR_WEST_Z)) {
-		return "W";
-	}
-	if (ivec3_eq(direction, MARGEN_RSP_DIR_UP_X, MARGEN_RSP_DIR_UP_Y, MARGEN_RSP_DIR_UP_Z)) {
-		return "U";
-	}
-	if (ivec3_eq(direction, MARGEN_RSP_DIR_DOWN_X, MARGEN_RSP_DIR_DOWN_Y, MARGEN_RSP_DIR_DOWN_Z)) {
-		return "D";
-	}
-	return String();
+	return Vector2(static_cast<float>(width) * 0.5f, static_cast<float>(height) * 0.5f);
+}
+
+void MargenRspGraphView::center_on_display() {
+	set_position(project_display_center());
 }
 
 void MargenRspGraphView::clear_graph() {
@@ -122,6 +114,7 @@ void MargenRspGraphView::generate() {
 	}
 
 	margen_rsp_graph_free(handle);
+	center_on_display();
 	queue_redraw();
 }
 
@@ -129,9 +122,7 @@ void MargenRspGraphView::_draw() {
 	const Color node_fill(0.2f, 0.55f, 0.85f);
 	const Color node_outline(0.05f, 0.15f, 0.3f);
 	const Color edge_color(0.85f, 0.85f, 0.9f);
-	const Color label_color(0.95f, 0.95f, 0.98f);
 	constexpr float radius = 18.0f;
-	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 
 	for (const MargenRspConstraint &constraint : constraints) {
 		int subject_index = -1;
@@ -154,33 +145,11 @@ void MargenRspGraphView::_draw() {
 		const Vector2 from = layout_positions[reference_index];
 		const Vector2 to = layout_positions[subject_index];
 		draw_line(from, to, edge_color, 2.0f, true);
-		const Vector2 mid = (from + to) * 0.5f;
-		const String label = direction_label(constraint.direction);
-		if (!label.is_empty() && font.is_valid()) {
-			draw_string(
-					font,
-					mid + Vector2(6.0f, -4.0f),
-					label,
-					HORIZONTAL_ALIGNMENT_LEFT,
-					-1.0f,
-					14,
-					label_color);
-		}
 	}
 
 	for (size_t i = 0; i < node_ids.size() && i < layout_positions.size(); ++i) {
 		const Vector2 center = layout_positions[i];
 		draw_circle(center, radius, node_fill);
 		draw_arc(center, radius, 0.0, Math_TAU, 32, node_outline, 2.0f, true);
-		if (font.is_valid()) {
-			draw_string(
-					font,
-					center + Vector2(-6.0f, 5.0f),
-					String::num_int64(node_ids[i]),
-					HORIZONTAL_ALIGNMENT_LEFT,
-					-1.0f,
-					16,
-					label_color);
-		}
 	}
 }
