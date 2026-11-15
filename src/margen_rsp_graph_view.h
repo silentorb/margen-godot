@@ -16,6 +16,8 @@ class MargenRspGraphView : public Node2D {
 
 	int seed = 0;
 	int subdivisions = 2;
+	/// TernaryClosed share of each per-level form pool in [0, 1] (default 2/3).
+	float loop_weight = 2.0f / 3.0f;
 	bool auto_generate = true;
 
 	std::vector<uint32_t> node_ids;
@@ -43,6 +45,9 @@ public:
 
 	void set_subdivisions(int p_subdivisions);
 	int get_subdivisions() const;
+
+	void set_loop_weight(float p_loop_weight);
+	float get_loop_weight() const;
 
 	void set_auto_generate(bool p_auto_generate);
 	bool get_auto_generate() const;

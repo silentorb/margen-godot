@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/math.hpp>
 #include <godot_cpp/core/math_defs.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -17,10 +18,13 @@ void MargenRspGraphView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_seed"), &MargenRspGraphView::get_seed);
 	ClassDB::bind_method(D_METHOD("set_subdivisions", "subdivisions"), &MargenRspGraphView::set_subdivisions);
 	ClassDB::bind_method(D_METHOD("get_subdivisions"), &MargenRspGraphView::get_subdivisions);
+	ClassDB::bind_method(D_METHOD("set_loop_weight", "loop_weight"), &MargenRspGraphView::set_loop_weight);
+	ClassDB::bind_method(D_METHOD("get_loop_weight"), &MargenRspGraphView::get_loop_weight);
 	ClassDB::bind_method(D_METHOD("set_auto_generate", "auto_generate"), &MargenRspGraphView::set_auto_generate);
 	ClassDB::bind_method(D_METHOD("get_auto_generate"), &MargenRspGraphView::get_auto_generate);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "seed"), "set_seed", "get_seed");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "subdivisions", PROPERTY_HINT_RANGE, "0,32,1"), "set_subdivisions", "get_subdivisions");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "loop_weight", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_loop_weight", "get_loop_weight");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_generate"), "set_auto_generate", "get_auto_generate");
 }
 
@@ -61,6 +65,19 @@ void MargenRspGraphView::set_subdivisions(int p_subdivisions) {
 
 int MargenRspGraphView::get_subdivisions() const {
 	return subdivisions;
+}
+
+void MargenRspGraphView::set_loop_weight(float p_loop_weight) {
+	const float clamped = Math::clamp(p_loop_weight, 0.0f, 1.0f);
+	if (loop_weight == clamped) {
+		return;
+	}
+	loop_weight = clamped;
+	regenerate_if_ready();
+}
+
+float MargenRspGraphView::get_loop_weight() const {
+	return loop_weight;
 }
 
 void MargenRspGraphView::set_auto_generate(bool p_auto_generate) {
@@ -108,7 +125,7 @@ void MargenRspGraphView::clear_graph() {
 
 void MargenRspGraphView::generate() {
 	MargenRspGraph *handle = nullptr;
-	const MargenStatus status = margen_generate_rsp_skeletal(seed, subdivisions, &handle);
+	const MargenStatus status = margen_generate_rsp_skeletal(seed, subdivisions, loop_weight, &handle);
 	if (status != MARGEN_OK || handle == nullptr) {
 		const char *err = margen_last_error();
 		UtilityFunctions::push_error(
