@@ -1,0 +1,43 @@
+#pragma once
+
+#include <margen.h>
+
+#include <godot_cpp/classes/node2d.hpp>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+
+#include <cstdint>
+#include <vector>
+
+namespace godot {
+
+class MargenRspGraphView : public Node2D {
+	GDCLASS(MargenRspGraphView, Node2D);
+
+	bool auto_generate = true;
+
+	std::vector<uint32_t> node_ids;
+	std::vector<MargenRspConstraint> constraints;
+	std::vector<Vector2> layout_positions;
+
+	Vector2 margen_layout_to_canvas(const MargenVec2 &p) const;
+	String direction_label(const MargenIVec3 &direction) const;
+
+protected:
+	static void _bind_methods();
+
+public:
+	MargenRspGraphView();
+	~MargenRspGraphView() override = default;
+
+	void _ready() override;
+	void _draw() override;
+
+	void set_auto_generate(bool p_auto_generate);
+	bool get_auto_generate() const;
+
+	void generate();
+	void clear_graph();
+};
+
+} // namespace godot

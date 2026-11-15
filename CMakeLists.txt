@@ -63,6 +63,7 @@ set(TARGET_NAME "margen_godot")
 add_library(${TARGET_NAME} SHARED
 	src/register_types.cpp
 	src/margen_world_mesh.cpp
+	src/margen_rsp_graph_view.cpp
 )
 
 target_compile_definitions(${TARGET_NAME} PRIVATE
