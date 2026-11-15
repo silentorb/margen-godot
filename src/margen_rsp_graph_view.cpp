@@ -2,7 +2,9 @@
 
 #include <margen.h>
 
+#include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/theme_db.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/core/math_defs.hpp>
@@ -176,7 +178,9 @@ void MargenRspGraphView::_draw() {
 	const Color node_fill(0.2f, 0.55f, 0.85f);
 	const Color node_outline(0.05f, 0.15f, 0.3f);
 	const Color edge_color(0.85f, 0.85f, 0.9f);
+	const Color label_color(0.95f, 0.95f, 0.98f);
 	constexpr float radius = 18.0f;
+	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 
 	for (const MargenRspConstraint &constraint : constraints) {
 		int subject_index = -1;
@@ -205,5 +209,15 @@ void MargenRspGraphView::_draw() {
 		const Vector2 center = layout_positions[i];
 		draw_circle(center, radius, node_fill);
 		draw_arc(center, radius, 0.0, Math_TAU, 32, node_outline, 2.0f, true);
+		if (font.is_valid()) {
+			draw_string(
+					font,
+					center + Vector2(-6.0f, 5.0f),
+					String::num_int64(node_ids[i]),
+					HORIZONTAL_ALIGNMENT_LEFT,
+					-1.0f,
+					16,
+					label_color);
+		}
 	}
 }
