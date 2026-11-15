@@ -13,8 +13,14 @@ using namespace godot;
 void MargenRspGraphView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("generate"), &MargenRspGraphView::generate);
 	ClassDB::bind_method(D_METHOD("clear_graph"), &MargenRspGraphView::clear_graph);
+	ClassDB::bind_method(D_METHOD("set_seed", "seed"), &MargenRspGraphView::set_seed);
+	ClassDB::bind_method(D_METHOD("get_seed"), &MargenRspGraphView::get_seed);
+	ClassDB::bind_method(D_METHOD("set_subdivisions", "subdivisions"), &MargenRspGraphView::set_subdivisions);
+	ClassDB::bind_method(D_METHOD("get_subdivisions"), &MargenRspGraphView::get_subdivisions);
 	ClassDB::bind_method(D_METHOD("set_auto_generate", "auto_generate"), &MargenRspGraphView::set_auto_generate);
 	ClassDB::bind_method(D_METHOD("get_auto_generate"), &MargenRspGraphView::get_auto_generate);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "seed"), "set_seed", "get_seed");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "subdivisions", PROPERTY_HINT_RANGE, "0,32,1"), "set_subdivisions", "get_subdivisions");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_generate"), "set_auto_generate", "get_auto_generate");
 }
 
@@ -24,6 +30,37 @@ void MargenRspGraphView::_ready() {
 	if (auto_generate) {
 		generate();
 	}
+}
+
+void MargenRspGraphView::regenerate_if_ready() {
+	if (is_node_ready()) {
+		generate();
+	}
+}
+
+void MargenRspGraphView::set_seed(int p_seed) {
+	if (seed == p_seed) {
+		return;
+	}
+	seed = p_seed;
+	regenerate_if_ready();
+}
+
+int MargenRspGraphView::get_seed() const {
+	return seed;
+}
+
+void MargenRspGraphView::set_subdivisions(int p_subdivisions) {
+	const int clamped = p_subdivisions < 0 ? 0 : p_subdivisions;
+	if (subdivisions == clamped) {
+		return;
+	}
+	subdivisions = clamped;
+	regenerate_if_ready();
+}
+
+int MargenRspGraphView::get_subdivisions() const {
+	return subdivisions;
 }
 
 void MargenRspGraphView::set_auto_generate(bool p_auto_generate) {
@@ -71,7 +108,7 @@ void MargenRspGraphView::clear_graph() {
 
 void MargenRspGraphView::generate() {
 	MargenRspGraph *handle = nullptr;
-	const MargenStatus status = margen_generate_rsp_skeletal(&handle);
+	const MargenStatus status = margen_generate_rsp_skeletal(seed, subdivisions, &handle);
 	if (status != MARGEN_OK || handle == nullptr) {
 		const char *err = margen_last_error();
 		UtilityFunctions::push_error(

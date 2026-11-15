@@ -14,6 +14,8 @@ namespace godot {
 class MargenRspGraphView : public Node2D {
 	GDCLASS(MargenRspGraphView, Node2D);
 
+	int seed = 0;
+	int subdivisions = 2;
 	bool auto_generate = true;
 
 	std::vector<uint32_t> node_ids;
@@ -24,6 +26,7 @@ class MargenRspGraphView : public Node2D {
 	/// Center of the project display box (top-left is world origin).
 	Vector2 project_display_center() const;
 	void center_on_display();
+	void regenerate_if_ready();
 
 protected:
 	static void _bind_methods();
@@ -34,6 +37,12 @@ public:
 
 	void _ready() override;
 	void _draw() override;
+
+	void set_seed(int p_seed);
+	int get_seed() const;
+
+	void set_subdivisions(int p_subdivisions);
+	int get_subdivisions() const;
 
 	void set_auto_generate(bool p_auto_generate);
 	bool get_auto_generate() const;
