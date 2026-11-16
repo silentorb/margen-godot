@@ -4,9 +4,7 @@
 /.cache/
 *.o
 *.a
-/bin/*.so
-/bin/*.dylib
-/bin/*.dll
+/bin/
 compile_commands.json
 .vscode/
 .idea/
