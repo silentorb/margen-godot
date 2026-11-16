@@ -21,6 +21,8 @@ class MargenRspGraphView : public Node2D {
 	bool auto_generate = true;
 
 	std::vector<uint32_t> node_ids;
+	/// Parallel to `node_ids`; `UINT32_MAX` means no parent.
+	std::vector<uint32_t> parent_ids;
 	std::vector<MargenRspConstraint> constraints;
 	std::vector<Vector2> layout_positions;
 

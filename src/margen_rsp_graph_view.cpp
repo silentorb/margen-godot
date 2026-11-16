@@ -120,6 +120,7 @@ void MargenRspGraphView::center_on_display() {
 
 void MargenRspGraphView::clear_graph() {
 	node_ids.clear();
+	parent_ids.clear();
 	constraints.clear();
 	layout_positions.clear();
 	queue_redraw();
@@ -138,6 +139,7 @@ void MargenRspGraphView::generate() {
 	}
 
 	const uint32_t *raw_nodes = nullptr;
+	const uint32_t *raw_parents = nullptr;
 	const MargenRspConstraint *raw_constraints = nullptr;
 	const MargenVec2 *raw_layout = nullptr;
 	size_t node_count = 0;
@@ -146,12 +148,13 @@ void MargenRspGraphView::generate() {
 	const MargenStatus bulk_status = margen_rsp_graph_bulk(
 			handle,
 			&raw_nodes,
+			&raw_parents,
 			&node_count,
 			&raw_constraints,
 			&constraint_count,
 			&raw_layout,
 			&layout_count);
-	if (bulk_status != MARGEN_OK || raw_nodes == nullptr || raw_layout == nullptr) {
+	if (bulk_status != MARGEN_OK || raw_nodes == nullptr || raw_parents == nullptr || raw_layout == nullptr) {
 		const char *err = margen_last_error();
 		UtilityFunctions::push_error(
 				"MargenRspGraphView: margen_rsp_graph_bulk failed: ",
@@ -162,6 +165,7 @@ void MargenRspGraphView::generate() {
 	}
 
 	node_ids.assign(raw_nodes, raw_nodes + node_count);
+	parent_ids.assign(raw_parents, raw_parents + node_count);
 	constraints.assign(raw_constraints, raw_constraints + constraint_count);
 	layout_positions.clear();
 	layout_positions.reserve(layout_count);
@@ -179,7 +183,8 @@ void MargenRspGraphView::_draw() {
 	const Color node_outline(0.05f, 0.15f, 0.3f);
 	const Color edge_color(0.85f, 0.85f, 0.9f);
 	const Color label_color(0.95f, 0.95f, 0.98f);
-	constexpr float radius = 18.0f;
+	constexpr float radius = 27.0f;
+	constexpr int font_size = 16;
 	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 
 	for (const MargenRspConstraint &constraint : constraints) {
@@ -209,15 +214,22 @@ void MargenRspGraphView::_draw() {
 		const Vector2 center = layout_positions[i];
 		draw_circle(center, radius, node_fill);
 		draw_arc(center, radius, 0.0, Math_TAU, 32, node_outline, 2.0f, true);
-		if (font.is_valid()) {
-			draw_string(
-					font,
-					center + Vector2(-6.0f, 5.0f),
-					String::num_int64(node_ids[i]),
-					HORIZONTAL_ALIGNMENT_LEFT,
-					-1.0f,
-					16,
-					label_color);
+		if (!font.is_valid()) {
+			continue;
 		}
+		String label = String::num_int64(node_ids[i]);
+		if (i < parent_ids.size() && parent_ids[i] != UINT32_MAX) {
+			label += ":";
+			label += String::num_int64(parent_ids[i]);
+		}
+		const Vector2 text_size = font->get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0f, font_size);
+		draw_string(
+				font,
+				center + Vector2(-text_size.x * 0.5f, text_size.y * 0.25f),
+				label,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0f,
+				font_size,
+				label_color);
 	}
 }
