@@ -123,6 +123,8 @@ void MargenRspGraphView::clear_graph() {
 	parent_ids.clear();
 	constraints.clear();
 	layout_positions.clear();
+	doorways.clear();
+	cells.clear();
 	queue_redraw();
 }
 
@@ -164,6 +166,32 @@ void MargenRspGraphView::generate() {
 		return;
 	}
 
+	const MargenVec2 *raw_doorways = nullptr;
+	const uint32_t *raw_cell_offsets = nullptr;
+	const uint32_t *raw_cell_counts = nullptr;
+	const MargenVec2 *raw_cell_vertices = nullptr;
+	size_t doorway_count = 0;
+	size_t cell_count = 0;
+	size_t cell_vertex_count = 0;
+	const MargenStatus geometry_status = margen_rsp_graph_geometry(
+			handle,
+			&raw_doorways,
+			&doorway_count,
+			&raw_cell_offsets,
+			&raw_cell_counts,
+			&cell_count,
+			&raw_cell_vertices,
+			&cell_vertex_count);
+	if (geometry_status != MARGEN_OK || doorway_count != constraint_count || cell_count != node_count) {
+		const char *err = margen_last_error();
+		UtilityFunctions::push_error(
+				"MargenRspGraphView: margen_rsp_graph_geometry failed: ",
+				err != nullptr ? String(err) : String("inconsistent counts"));
+		margen_rsp_graph_free(handle);
+		clear_graph();
+		return;
+	}
+
 	node_ids.assign(raw_nodes, raw_nodes + node_count);
 	parent_ids.assign(raw_parents, raw_parents + node_count);
 	constraints.assign(raw_constraints, raw_constraints + constraint_count);
@@ -171,6 +199,25 @@ void MargenRspGraphView::generate() {
 	layout_positions.reserve(layout_count);
 	for (size_t i = 0; i < layout_count; ++i) {
 		layout_positions.push_back(margen_layout_to_canvas(raw_layout[i]));
+	}
+	doorways.clear();
+	doorways.reserve(doorway_count);
+	for (size_t i = 0; i < doorway_count; ++i) {
+		doorways.push_back(margen_layout_to_canvas(raw_doorways[i]));
+	}
+	cells.clear();
+	cells.reserve(cell_count);
+	for (size_t i = 0; i < cell_count; ++i) {
+		PackedVector2Array outline;
+		const size_t offset = raw_cell_offsets[i];
+		const size_t count = raw_cell_counts[i];
+		for (size_t k = 0; k < count && offset + k < cell_vertex_count; ++k) {
+			outline.push_back(margen_layout_to_canvas(raw_cell_vertices[offset + k]));
+		}
+		if (count > 0 && offset < cell_vertex_count) {
+			outline.push_back(margen_layout_to_canvas(raw_cell_vertices[offset]));
+		}
+		cells.push_back(outline);
 	}
 
 	margen_rsp_graph_free(handle);
@@ -183,11 +230,19 @@ void MargenRspGraphView::_draw() {
 	const Color node_outline(0.05f, 0.15f, 0.3f);
 	const Color edge_color(0.85f, 0.85f, 0.9f);
 	const Color label_color(0.95f, 0.95f, 0.98f);
+	const Color cell_color(0.6f, 0.65f, 0.75f, 0.35f);
 	constexpr float radius = 27.0f;
 	constexpr int font_size = 16;
 	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 
-	for (const MargenRspConstraint &constraint : constraints) {
+	for (const PackedVector2Array &outline : cells) {
+		if (outline.size() >= 2) {
+			draw_polyline(outline, cell_color, 1.0f, true);
+		}
+	}
+
+	for (size_t edge = 0; edge < constraints.size(); ++edge) {
+		const MargenRspConstraint &constraint = constraints[edge];
 		int subject_index = -1;
 		int reference_index = -1;
 		for (size_t i = 0; i < node_ids.size(); ++i) {
@@ -207,7 +262,13 @@ void MargenRspGraphView::_draw() {
 		}
 		const Vector2 from = layout_positions[reference_index];
 		const Vector2 to = layout_positions[subject_index];
-		draw_line(from, to, edge_color, 2.0f, true);
+		if (edge < doorways.size()) {
+			// Two segments through the doorway on the shared cell wall.
+			draw_line(from, doorways[edge], edge_color, 2.0f, true);
+			draw_line(doorways[edge], to, edge_color, 2.0f, true);
+		} else {
+			draw_line(from, to, edge_color, 2.0f, true);
+		}
 	}
 
 	for (size_t i = 0; i < node_ids.size() && i < layout_positions.size(); ++i) {

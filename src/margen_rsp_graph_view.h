@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
 #include <cstdint>
@@ -25,6 +26,10 @@ class MargenRspGraphView : public Node2D {
 	std::vector<uint32_t> parent_ids;
 	std::vector<MargenRspConstraint> constraints;
 	std::vector<Vector2> layout_positions;
+	/// Parallel to `constraints`: each edge is drawn subject → doorway → reference.
+	std::vector<Vector2> doorways;
+	/// Parallel to `node_ids`: convex cell outline (canvas space).
+	std::vector<PackedVector2Array> cells;
 
 	Vector2 margen_layout_to_canvas(const MargenVec2 &p) const;
 	/// Center of the project display box (top-left is world origin).
