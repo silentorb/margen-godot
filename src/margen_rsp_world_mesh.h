@@ -1,0 +1,81 @@
+#pragma once
+
+#include <margen.h>
+
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/timer.hpp>
+#include <godot_cpp/core/class_db.hpp>
+
+namespace godot {
+
+/// Skinned RSP world: floor slabs for rooms (nodes) and pathways (constraints) from
+/// `margen_generate_rsp_skin`, with trimesh collision and a player spawn marker.
+///
+/// Skin parameters are in margen layout units; `unit_scale` maps layout units to metres.
+/// The mesh is centred on this node in XZ so a fixed camera frames any seed.
+class MargenRspWorldMesh : public Node3D {
+	GDCLASS(MargenRspWorldMesh, Node3D);
+
+	static constexpr double REGEN_DEBOUNCE_SEC = 0.3;
+
+	int seed = 0;
+	int subdivisions = 3;
+	/// TernaryClosed share of each per-level form pool in [0, 1] (default 2/3).
+	float loop_weight = 2.0f / 3.0f;
+	float pathway_width = 24.0f;
+	float floor_thickness = 6.0f;
+	int room_sides = 6;
+	float unit_scale = 1.0f / 12.0f;
+	bool auto_generate = true;
+
+	NodePath mesh_instance_path;
+	MeshInstance3D *mesh_instance = nullptr;
+	Timer *regen_timer = nullptr;
+
+	void ensure_regen_timer();
+	void schedule_regenerate();
+	void _on_regen_debounce_timeout();
+
+protected:
+	static void _bind_methods();
+	void _notification(int p_what);
+
+public:
+	MargenRspWorldMesh();
+	~MargenRspWorldMesh() override = default;
+
+	void _ready() override;
+
+	void set_seed(int p_seed);
+	int get_seed() const;
+
+	void set_subdivisions(int p_subdivisions);
+	int get_subdivisions() const;
+
+	void set_loop_weight(float p_loop_weight);
+	float get_loop_weight() const;
+
+	void set_pathway_width(float p_pathway_width);
+	float get_pathway_width() const;
+
+	void set_floor_thickness(float p_floor_thickness);
+	float get_floor_thickness() const;
+
+	void set_room_sides(int p_room_sides);
+	int get_room_sides() const;
+
+	void set_unit_scale(float p_unit_scale);
+	float get_unit_scale() const;
+
+	void set_auto_generate(bool p_auto_generate);
+	bool get_auto_generate() const;
+
+	void set_mesh_instance_path(const NodePath &p_path);
+	NodePath get_mesh_instance_path() const;
+
+	void generate();
+	void clear_mesh();
+};
+
+} // namespace godot
