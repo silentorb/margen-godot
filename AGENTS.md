@@ -5,7 +5,7 @@
 **margen-godot** is the Godot **GDExtension** host for [margen](https://github.com/). It converts margen output datasets into Godot entities (meshes, nodes, materials).
 
 - **Do not** put world-generation algorithms here — those live in **margen** (Rust).
-- **Do not** put general utilities here — those live in margen’s **mythic** crate (or a future standalone mythic repo).
+- **Do not** put general utilities here — those live in the **mythic-rs** repo (Mythic crates, consumed by margen).
 
 ## Current status
 
@@ -17,7 +17,8 @@ Diagnostics: stderr/Godot warnings on library init (`margen_godot: library_init 
 
 | Repo | Role |
 |------|------|
-| **margen** | Engine-agnostic world generation (Rust) + mythic utilities + **C ABI** (`include/margen.h`) |
+| **margen** | Engine-agnostic world generation (Rust) + **C ABI** (`include/margen.h`) |
+| **mythic-rs** | Mythic utility crates margen depends on (must be checked out at `../mythic-rs` to build margen) |
 | **margen-godot** | This repo — Godot integration via the C ABI |
 | **marloth** | Godot game that loads the extension and hosts debug/integration scenes |
 
