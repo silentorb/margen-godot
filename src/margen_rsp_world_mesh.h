@@ -12,6 +12,9 @@ namespace godot {
 /// Skinned RSP world: floor slabs for rooms (nodes) and pathways (constraints) from
 /// `margen_generate_rsp_skin`, with trimesh collision and a player spawn marker.
 ///
+/// Room radii are rolled in `[room_radius_min, room_radius_max]`. Connected rooms within
+/// `composite_threshold` merge into one composite room; its necks are drawn as room floor.
+///
 /// Skin parameters are in margen layout units; `unit_scale` maps layout units to metres.
 /// The mesh is centred on this node in XZ so a fixed camera frames any seed.
 class MargenRspWorldMesh : public Node3D {
@@ -26,6 +29,11 @@ class MargenRspWorldMesh : public Node3D {
 	float pathway_width = 24.0f;
 	float floor_thickness = 6.0f;
 	int room_sides = 6;
+	float room_radius_min = 18.0f;
+	float room_radius_max = 42.0f;
+	/// Negative disables merging (the ABI treats 0 as "default").
+	float composite_threshold = 30.0f;
+	float composite_width_ratio = 0.85f;
 	float unit_scale = 1.0f / 12.0f;
 	bool auto_generate = true;
 
@@ -64,6 +72,18 @@ public:
 
 	void set_room_sides(int p_room_sides);
 	int get_room_sides() const;
+
+	void set_room_radius_min(float p_room_radius_min);
+	float get_room_radius_min() const;
+
+	void set_room_radius_max(float p_room_radius_max);
+	float get_room_radius_max() const;
+
+	void set_composite_threshold(float p_composite_threshold);
+	float get_composite_threshold() const;
+
+	void set_composite_width_ratio(float p_composite_width_ratio);
+	float get_composite_width_ratio() const;
 
 	void set_unit_scale(float p_unit_scale);
 	float get_unit_scale() const;
