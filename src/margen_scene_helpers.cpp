@@ -50,6 +50,26 @@ void clear_actors(Node3D *owner) {
 	}
 }
 
+void add_player_spawn_cluster(Node3D *actors, const Vector3 &center, Node *scene_owner) {
+	const float half = kPlayerSpawnClusterSpacing * 0.5f;
+	const Vector3 offsets[kPlayerSpawnClusterSize] = {
+		Vector3(-half, 0.0f, -half),
+		Vector3(half, 0.0f, -half),
+		Vector3(-half, 0.0f, half),
+		Vector3(half, 0.0f, half),
+	};
+	for (int i = 0; i < kPlayerSpawnClusterSize; i++) {
+		Node3D *spawn = memnew(Node3D);
+		spawn->set_name(i == 0 ? String("PlayerSpawnLocation") : String("PlayerSpawnLocation") + String::num_int64(i + 1));
+		spawn->add_to_group("player_spawn");
+		spawn->set_position(center + offsets[i]);
+		actors->add_child(spawn);
+		if (scene_owner != nullptr) {
+			spawn->set_owner(scene_owner);
+		}
+	}
+}
+
 void clear_world_collision(Node3D *owner) {
 	StaticBody3D *body = Object::cast_to<StaticBody3D>(owner->get_node_or_null("WorldCollision"));
 	if (body == nullptr) {

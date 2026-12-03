@@ -14,7 +14,7 @@ Minimal mesh path: `MargenWorldMesh` calls `margen_generate_world_faces`, builds
 
 Face points from the ABI keep margen’s RH-outward (CCW) order; `MargenWorldMesh` reverses triangle fans for Godot’s clockwise front faces (see margen `docs/coordinates.md`).
 
-RSP floors: `MargenRspWorldMesh` calls `margen_generate_rsp_skin` (margen `docs/rsp-skinning.md`) and builds room and pathway surfaces, reversing each CCW triangle the same way. It centres the mesh in XZ, adds `WorldCollision`, and places `Actors/PlayerSpawnLocation` above the first room. Shared scene plumbing (coordinate map, collision, actors root) lives in `src/margen_scene_helpers.{h,cpp}`.
+RSP floors: `MargenRspWorldMesh` calls `margen_generate_rsp_skin` (margen `docs/rsp-skinning.md`) and builds room and pathway surfaces, reversing each CCW triangle the same way. It centres the mesh in XZ, adds `WorldCollision`, and places four `player_spawn` markers (`Actors/PlayerSpawnLocation`, `PlayerSpawnLocation2`–`4`, a 2×2 cluster 1.5 apart for local multiplayer) above the first room. Shared scene plumbing (coordinate map, collision, actors root) lives in `src/margen_scene_helpers.{h,cpp}`.
 
 ## Dev container
 

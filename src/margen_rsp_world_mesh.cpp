@@ -419,14 +419,7 @@ void MargenRspWorldMesh::generate() {
 	clear_actors(this);
 	if (has_spawn) {
 		Node3D *actors = ensure_actors_root(this);
-		Node3D *spawn = memnew(Node3D);
-		spawn->set_name("PlayerSpawnLocation");
-		spawn->add_to_group("player_spawn");
-		spawn->set_position(spawn_position);
-		actors->add_child(spawn);
-		if (is_inside_tree()) {
-			spawn->set_owner(get_owner());
-		}
+		add_player_spawn_cluster(actors, spawn_position, is_inside_tree() ? get_owner() : nullptr);
 	}
 
 	UtilityFunctions::print_verbose(
