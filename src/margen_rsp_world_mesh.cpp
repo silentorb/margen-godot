@@ -75,12 +75,16 @@ void MargenRspWorldMesh::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_composite_threshold"), &MargenRspWorldMesh::get_composite_threshold);
 	ClassDB::bind_method(D_METHOD("set_composite_width_ratio", "composite_width_ratio"), &MargenRspWorldMesh::set_composite_width_ratio);
 	ClassDB::bind_method(D_METHOD("get_composite_width_ratio"), &MargenRspWorldMesh::get_composite_width_ratio);
+	ClassDB::bind_method(D_METHOD("set_ceiling_height", "ceiling_height"), &MargenRspWorldMesh::set_ceiling_height);
+	ClassDB::bind_method(D_METHOD("get_ceiling_height"), &MargenRspWorldMesh::get_ceiling_height);
 	ClassDB::bind_method(D_METHOD("set_unit_scale", "unit_scale"), &MargenRspWorldMesh::set_unit_scale);
 	ClassDB::bind_method(D_METHOD("get_unit_scale"), &MargenRspWorldMesh::get_unit_scale);
 	ClassDB::bind_method(D_METHOD("set_auto_generate", "auto_generate"), &MargenRspWorldMesh::set_auto_generate);
 	ClassDB::bind_method(D_METHOD("get_auto_generate"), &MargenRspWorldMesh::get_auto_generate);
 	ClassDB::bind_method(D_METHOD("set_mesh_instance_path", "mesh_instance_path"), &MargenRspWorldMesh::set_mesh_instance_path);
 	ClassDB::bind_method(D_METHOD("get_mesh_instance_path"), &MargenRspWorldMesh::get_mesh_instance_path);
+	ClassDB::bind_method(D_METHOD("set_debug_walls_and_ceilings", "enabled"), &MargenRspWorldMesh::set_debug_walls_and_ceilings);
+	ClassDB::bind_method(D_METHOD("get_debug_walls_and_ceilings"), &MargenRspWorldMesh::get_debug_walls_and_ceilings);
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "seed"), "set_seed", "get_seed");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "subdivisions", PROPERTY_HINT_RANGE, "0,8,1"), "set_subdivisions", "get_subdivisions");
@@ -92,9 +96,14 @@ void MargenRspWorldMesh::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "room_radius_max", PROPERTY_HINT_RANGE, "1,240,0.5,or_greater"), "set_room_radius_max", "get_room_radius_max");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "composite_threshold", PROPERTY_HINT_RANGE, "-1,240,0.5,or_greater"), "set_composite_threshold", "get_composite_threshold");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "composite_width_ratio", PROPERTY_HINT_RANGE, "0.01,0.866,0.01"), "set_composite_width_ratio", "get_composite_width_ratio");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ceiling_height", PROPERTY_HINT_RANGE, "1,240,0.5,or_greater"), "set_ceiling_height", "get_ceiling_height");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "unit_scale", PROPERTY_HINT_RANGE, "0.001,1,0.001,or_greater"), "set_unit_scale", "get_unit_scale");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_generate"), "set_auto_generate", "get_auto_generate");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "mesh_instance_path"), "set_mesh_instance_path", "get_mesh_instance_path");
+
+	// Debug-only switches, separate from the generation settings above.
+	ADD_GROUP("Debug", "debug_");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "debug_walls_and_ceilings"), "set_debug_walls_and_ceilings", "get_debug_walls_and_ceilings");
 }
 
 MargenRspWorldMesh::MargenRspWorldMesh() = default;
@@ -262,6 +271,18 @@ float MargenRspWorldMesh::get_composite_width_ratio() const {
 	return composite_width_ratio;
 }
 
+void MargenRspWorldMesh::set_ceiling_height(float p_ceiling_height) {
+	if (ceiling_height == p_ceiling_height || !(p_ceiling_height > 0.0f)) {
+		return;
+	}
+	ceiling_height = p_ceiling_height;
+	schedule_regenerate();
+}
+
+float MargenRspWorldMesh::get_ceiling_height() const {
+	return ceiling_height;
+}
+
 void MargenRspWorldMesh::set_unit_scale(float p_unit_scale) {
 	if (unit_scale == p_unit_scale || !(p_unit_scale > 0.0f)) {
 		return;
@@ -291,6 +312,39 @@ NodePath MargenRspWorldMesh::get_mesh_instance_path() const {
 	return mesh_instance_path;
 }
 
+void MargenRspWorldMesh::set_debug_walls_and_ceilings(bool p_enabled) {
+	if (debug.walls_and_ceilings == p_enabled) {
+		return;
+	}
+	debug.walls_and_ceilings = p_enabled;
+	schedule_regenerate();
+}
+
+bool MargenRspWorldMesh::get_debug_walls_and_ceilings() const {
+	return debug.walls_and_ceilings;
+}
+
+MargenRspSkinConfig MargenRspWorldMesh::skin_config() const {
+	MargenRspSkinConfig config{};
+	config.pathway_width = pathway_width;
+	config.floor_thickness = floor_thickness;
+	config.ceiling_height = ceiling_height;
+	config.target_sides = room_sides;
+	config.room_radius_min = room_radius_min;
+	config.room_radius_max = room_radius_max;
+	// The ABI reads 0 as "default"; this node uses any value <= 0 to mean "never merge".
+	config.composite_threshold = composite_threshold > 0.0f ? composite_threshold : -1.0f;
+	config.composite_width_ratio = composite_width_ratio;
+	// Zero fields fall back to margen defaults (scaled from pathway_width).
+	return config;
+}
+
+MargenRspSkinDebugConfig MargenRspWorldMesh::debug_config() const {
+	MargenRspSkinDebugConfig config{};
+	config.omit_walls_and_ceilings = debug.walls_and_ceilings ? 0 : 1;
+	return config;
+}
+
 void MargenRspWorldMesh::clear_mesh() {
 	MeshInstance3D *instance = resolve_mesh_instance(this, mesh_instance_path, mesh_instance);
 	if (instance != nullptr) {
@@ -301,19 +355,11 @@ void MargenRspWorldMesh::clear_mesh() {
 }
 
 void MargenRspWorldMesh::generate() {
-	MargenRspSkinConfig config{};
-	config.pathway_width = pathway_width;
-	config.floor_thickness = floor_thickness;
-	config.target_sides = room_sides;
-	config.room_radius_min = room_radius_min;
-	config.room_radius_max = room_radius_max;
-	// The ABI reads 0 as "default"; this node uses any value <= 0 to mean "never merge".
-	config.composite_threshold = composite_threshold > 0.0f ? composite_threshold : -1.0f;
-	config.composite_width_ratio = composite_width_ratio;
-	// Zero fields fall back to margen defaults (scaled from pathway_width).
+	const MargenRspSkinConfig config = skin_config();
+	const MargenRspSkinDebugConfig debug_settings = debug_config();
 
 	MargenRspSkin *handle = nullptr;
-	if (margen_generate_rsp_skin(seed, subdivisions, loop_weight, &config, &handle) != MARGEN_OK
+	if (margen_generate_rsp_skin(seed, subdivisions, loop_weight, &config, &debug_settings, &handle) != MARGEN_OK
 			|| handle == nullptr) {
 		const char *err = margen_last_error();
 		UtilityFunctions::push_error(
@@ -362,10 +408,33 @@ void MargenRspWorldMesh::generate() {
 
 	SurfaceArrays rooms;
 	SurfaceArrays pathways;
+	SurfaceArrays walls;
+	SurfaceArrays ceilings;
+	size_t floor_piece_count = 0;
+	size_t room_floor_count = 0;
 	for (size_t piece_index = 0; piece_index < piece_count; ++piece_index) {
 		const MargenRspSkinPiece &piece = pieces[piece_index];
-		// Necks join the rooms of a composite, so they are drawn as room floor.
-		SurfaceArrays &surface = piece.kind == MARGEN_RSP_PIECE_PATHWAY ? pathways : rooms;
+		SurfaceArrays *target = nullptr;
+		switch (piece.surface) {
+			case MARGEN_RSP_SURFACE_FLOOR:
+				// Necks join the rooms of a composite, so they are drawn as room floor.
+				target = piece.kind == MARGEN_RSP_PIECE_PATHWAY ? &pathways : &rooms;
+				++floor_piece_count;
+				if (piece.kind == MARGEN_RSP_PIECE_ROOM) {
+					++room_floor_count;
+				}
+				break;
+			case MARGEN_RSP_SURFACE_WALL:
+				target = &walls;
+				break;
+			case MARGEN_RSP_SURFACE_CEILING:
+				target = &ceilings;
+				break;
+			default:
+				UtilityFunctions::push_warning("MargenRspWorldMesh: unknown piece surface ", static_cast<int64_t>(piece.surface));
+				continue;
+		}
+		SurfaceArrays &surface = *target;
 		const size_t end = static_cast<size_t>(piece.index_begin) + piece.index_count;
 		if (end > index_count) {
 			UtilityFunctions::push_warning("MargenRspWorldMesh: piece index range out of bounds");
@@ -402,6 +471,8 @@ void MargenRspWorldMesh::generate() {
 	mesh.instantiate();
 	add_surface(mesh, rooms, Color(0.62f, 0.58f, 0.52f));
 	add_surface(mesh, pathways, Color(0.42f, 0.5f, 0.58f));
+	add_surface(mesh, walls, Color(0.5f, 0.47f, 0.44f));
+	add_surface(mesh, ceilings, Color(0.36f, 0.34f, 0.33f));
 
 	MeshInstance3D *instance = resolve_mesh_instance(this, mesh_instance_path, mesh_instance);
 	if (instance == nullptr) {
@@ -425,5 +496,5 @@ void MargenRspWorldMesh::generate() {
 	UtilityFunctions::print_verbose(
 			"MargenRspWorldMesh: ", static_cast<int64_t>(room_count), " rooms, ",
 			static_cast<int64_t>(composite_count), " composites, ",
-			static_cast<int64_t>(piece_count - room_count), " half-pathways/necks, skin scale ", skin_scale);
+			static_cast<int64_t>(floor_piece_count - room_floor_count), " half-pathways/necks, skin scale ", skin_scale);
 }

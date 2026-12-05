@@ -10,13 +10,18 @@
 namespace godot {
 
 /// Skinned RSP world: floor slabs for rooms (nodes) and pathways (constraints) from
-/// `margen_generate_rsp_skin`, with trimesh collision and a player spawn marker.
+/// `margen_generate_rsp_skin`, enclosed by inward-facing walls and ceilings
+/// (`ceiling_height` above the floor), with trimesh collision and a player spawn marker.
 ///
 /// Room radii are rolled in `[room_radius_min, room_radius_max]`. Connected rooms within
 /// `composite_threshold` merge into one composite room; its necks are drawn as room floor.
 ///
 /// Skin parameters are in margen layout units; `unit_scale` maps layout units to metres.
 /// The mesh is centred on this node in XZ so a fixed camera frames any seed.
+///
+/// Debug-only switches live in `debug` (inspector group "Debug", properties `debug_*`) and
+/// reach margen as a separate `MargenRspSkinDebugConfig`, never mixed into the generation
+/// settings.
 class MargenRspWorldMesh : public Node3D {
 	GDCLASS(MargenRspWorldMesh, Node3D);
 
@@ -34,8 +39,15 @@ class MargenRspWorldMesh : public Node3D {
 	/// Negative disables merging (the ABI treats 0 as "default").
 	float composite_threshold = 30.0f;
 	float composite_width_ratio = 0.85f;
+	float ceiling_height = 36.0f;
 	float unit_scale = 1.0f / 12.0f;
 	bool auto_generate = true;
+
+	/// Debug-only generation switches; see `debug_config()`.
+	struct DebugSettings {
+		bool walls_and_ceilings = true;
+	};
+	DebugSettings debug;
 
 	NodePath mesh_instance_path;
 	MeshInstance3D *mesh_instance = nullptr;
@@ -44,6 +56,9 @@ class MargenRspWorldMesh : public Node3D {
 	void ensure_regen_timer();
 	void schedule_regenerate();
 	void _on_regen_debounce_timeout();
+
+	MargenRspSkinConfig skin_config() const;
+	MargenRspSkinDebugConfig debug_config() const;
 
 protected:
 	static void _bind_methods();
@@ -85,6 +100,9 @@ public:
 	void set_composite_width_ratio(float p_composite_width_ratio);
 	float get_composite_width_ratio() const;
 
+	void set_ceiling_height(float p_ceiling_height);
+	float get_ceiling_height() const;
+
 	void set_unit_scale(float p_unit_scale);
 	float get_unit_scale() const;
 
@@ -93,6 +111,9 @@ public:
 
 	void set_mesh_instance_path(const NodePath &p_path);
 	NodePath get_mesh_instance_path() const;
+
+	void set_debug_walls_and_ceilings(bool p_enabled);
+	bool get_debug_walls_and_ceilings() const;
 
 	void generate();
 	void clear_mesh();
