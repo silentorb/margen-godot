@@ -1,8 +1,6 @@
 #include "register_types.h"
 
 #include "margen_rsp_graph_view.h"
-#include "margen_rsp_target_view.h"
-#include "margen_rsp_world_mesh.h"
 #include "margen_world_mesh.h"
 
 #include <cstdio>
@@ -25,10 +23,8 @@ void initialize_margen_godot_module(ModuleInitializationLevel p_level) {
 	}
 	GDREGISTER_CLASS(MargenWorldMesh);
 	GDREGISTER_CLASS(MargenRspGraphView);
-	GDREGISTER_CLASS(MargenRspTargetView);
-	GDREGISTER_CLASS(MargenRspWorldMesh);
 	UtilityFunctions::push_warning(
-			"margen_godot: initialized (MargenWorldMesh, MargenRspGraphView, MargenRspTargetView, MargenRspWorldMesh registered, api=",
+			"margen_godot: initialized (MargenWorldMesh, MargenRspGraphView registered, api=",
 			MARGEN_GODOT_API_VERSION,
 			")");
 }

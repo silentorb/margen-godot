@@ -7,7 +7,7 @@
 #include <godot_cpp/variant/node_path.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
-/// Scene plumbing shared by the margen mesh nodes (MargenWorldMesh, MargenRspWorldMesh).
+/// Scene plumbing for the margen mesh nodes (MargenWorldMesh; MargenRspWorldMesh while it is out of the build).
 namespace margen_godot {
 
 /// Margen is right-handed Z-up (+Y north); Godot is right-handed Y-up.

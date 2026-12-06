@@ -1,15 +1,13 @@
 #include "margen_rsp_graph_view.h"
 
-#include <margen.h>
-
 #include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
-#include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/math.hpp>
-#include <godot_cpp/core/math_defs.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+
+#include <cmath>
 
 using namespace godot;
 
@@ -22,15 +20,42 @@ void MargenRspGraphView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_subdivisions"), &MargenRspGraphView::get_subdivisions);
 	ClassDB::bind_method(D_METHOD("set_loop_weight", "loop_weight"), &MargenRspGraphView::set_loop_weight);
 	ClassDB::bind_method(D_METHOD("get_loop_weight"), &MargenRspGraphView::get_loop_weight);
+	ClassDB::bind_method(D_METHOD("set_design", "design"), &MargenRspGraphView::set_design);
+	ClassDB::bind_method(D_METHOD("get_design"), &MargenRspGraphView::get_design);
+	ClassDB::bind_method(D_METHOD("set_orientation_jitter_degrees", "degrees"), &MargenRspGraphView::set_orientation_jitter_degrees);
+	ClassDB::bind_method(D_METHOD("get_orientation_jitter_degrees"), &MargenRspGraphView::get_orientation_jitter_degrees);
+	ClassDB::bind_method(D_METHOD("set_angle_tolerance_degrees", "degrees"), &MargenRspGraphView::set_angle_tolerance_degrees);
+	ClassDB::bind_method(D_METHOD("get_angle_tolerance_degrees"), &MargenRspGraphView::get_angle_tolerance_degrees);
+	ClassDB::bind_method(D_METHOD("set_gap", "gap"), &MargenRspGraphView::set_gap);
+	ClassDB::bind_method(D_METHOD("get_gap"), &MargenRspGraphView::get_gap);
+	ClassDB::bind_method(D_METHOD("set_display_scale", "scale"), &MargenRspGraphView::set_display_scale);
+	ClassDB::bind_method(D_METHOD("get_display_scale"), &MargenRspGraphView::get_display_scale);
+	ClassDB::bind_method(D_METHOD("set_layer", "layer"), &MargenRspGraphView::set_layer);
+	ClassDB::bind_method(D_METHOD("get_layer"), &MargenRspGraphView::get_layer);
 	ClassDB::bind_method(D_METHOD("set_auto_generate", "auto_generate"), &MargenRspGraphView::set_auto_generate);
 	ClassDB::bind_method(D_METHOD("get_auto_generate"), &MargenRspGraphView::get_auto_generate);
+	ClassDB::bind_method(D_METHOD("get_node_count"), &MargenRspGraphView::get_node_count);
+	ClassDB::bind_method(D_METHOD("get_edge_count"), &MargenRspGraphView::get_edge_count);
+	ClassDB::bind_method(D_METHOD("get_layer_count"), &MargenRspGraphView::get_layer_count);
+
+	BIND_ENUM_CONSTANT(DESIGN_SINGLE);
+	BIND_ENUM_CONSTANT(DESIGN_START_END);
+
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "seed"), "set_seed", "get_seed");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "design", PROPERTY_HINT_ENUM, "Single,StartEnd"), "set_design", "get_design");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "subdivisions", PROPERTY_HINT_RANGE, "0,32,1"), "set_subdivisions", "get_subdivisions");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "loop_weight", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_loop_weight", "get_loop_weight");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "orientation_jitter_degrees", PROPERTY_HINT_RANGE, "0,90,0.5"), "set_orientation_jitter_degrees", "get_orientation_jitter_degrees");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "angle_tolerance_degrees", PROPERTY_HINT_RANGE, "0.5,89.5,0.5"), "set_angle_tolerance_degrees", "get_angle_tolerance_degrees");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "gap", PROPERTY_HINT_RANGE, "0.05,10,0.05"), "set_gap", "get_gap");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "display_scale", PROPERTY_HINT_RANGE, "1,500,1"), "set_display_scale", "get_display_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "layer", PROPERTY_HINT_RANGE, "-1,32,1"), "set_layer", "get_layer");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_generate"), "set_auto_generate", "get_auto_generate");
+	const uint32_t read_only = PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY;
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "node_count", PROPERTY_HINT_NONE, "", read_only), "", "get_node_count");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "edge_count", PROPERTY_HINT_NONE, "", read_only), "", "get_edge_count");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "layer_count", PROPERTY_HINT_NONE, "", read_only), "", "get_layer_count");
 }
-
-MargenRspGraphView::MargenRspGraphView() = default;
 
 void MargenRspGraphView::_ready() {
 	if (auto_generate) {
@@ -44,253 +69,229 @@ void MargenRspGraphView::regenerate_if_ready() {
 	}
 }
 
-void MargenRspGraphView::set_seed(int p_seed) {
-	if (seed == p_seed) {
-		return;
+#define MARGEN_GRAPH_SETTER(name, type, field, expr)   \
+	void MargenRspGraphView::name(type value) {       \
+		const type next = (expr);                      \
+		if (field == next) {                           \
+			return;                                    \
+		}                                              \
+		field = next;                                  \
+		regenerate_if_ready();                         \
 	}
-	seed = p_seed;
-	regenerate_if_ready();
+
+MARGEN_GRAPH_SETTER(set_seed, int, seed, value)
+MARGEN_GRAPH_SETTER(set_subdivisions, int, subdivisions, value < 0 ? 0 : value)
+MARGEN_GRAPH_SETTER(set_loop_weight, float, loop_weight, Math::clamp(value, 0.0f, 1.0f))
+MARGEN_GRAPH_SETTER(set_design, int, design, value == DESIGN_SINGLE ? DESIGN_SINGLE : DESIGN_START_END)
+MARGEN_GRAPH_SETTER(set_orientation_jitter_degrees, float, orientation_jitter_degrees, Math::clamp(value, 0.0f, 90.0f))
+MARGEN_GRAPH_SETTER(set_angle_tolerance_degrees, float, angle_tolerance_degrees, Math::clamp(value, 0.5f, 89.5f))
+MARGEN_GRAPH_SETTER(set_gap, float, gap, value > 0.0f ? value : 1.0f)
+
+#undef MARGEN_GRAPH_SETTER
+
+int MargenRspGraphView::get_seed() const { return seed; }
+int MargenRspGraphView::get_subdivisions() const { return subdivisions; }
+float MargenRspGraphView::get_loop_weight() const { return loop_weight; }
+int MargenRspGraphView::get_design() const { return design; }
+float MargenRspGraphView::get_orientation_jitter_degrees() const { return orientation_jitter_degrees; }
+float MargenRspGraphView::get_angle_tolerance_degrees() const { return angle_tolerance_degrees; }
+float MargenRspGraphView::get_gap() const { return gap; }
+
+// Display-only settings redraw without regenerating.
+void MargenRspGraphView::set_display_scale(float p_scale) {
+	display_scale = p_scale > 0.0f ? p_scale : 60.0f;
+	queue_redraw();
 }
 
-int MargenRspGraphView::get_seed() const {
-	return seed;
+float MargenRspGraphView::get_display_scale() const { return display_scale; }
+
+void MargenRspGraphView::set_layer(int p_layer) {
+	layer = p_layer < -1 ? -1 : p_layer;
+	queue_redraw();
 }
 
-void MargenRspGraphView::set_subdivisions(int p_subdivisions) {
-	const int clamped = p_subdivisions < 0 ? 0 : p_subdivisions;
-	if (subdivisions == clamped) {
-		return;
+int MargenRspGraphView::get_layer() const { return layer; }
+
+void MargenRspGraphView::set_auto_generate(bool p_auto_generate) { auto_generate = p_auto_generate; }
+bool MargenRspGraphView::get_auto_generate() const { return auto_generate; }
+
+const MargenRspGraphView::Layer *MargenRspGraphView::shown_layer() const {
+	if (layers.empty()) {
+		return nullptr;
 	}
-	subdivisions = clamped;
-	regenerate_if_ready();
+	const int last = static_cast<int>(layers.size()) - 1;
+	const int index = (layer < 0 || layer > last) ? last : layer;
+	return &layers[static_cast<size_t>(index)];
 }
 
-int MargenRspGraphView::get_subdivisions() const {
-	return subdivisions;
+int MargenRspGraphView::get_node_count() const {
+	const Layer *shown = shown_layer();
+	return shown != nullptr ? static_cast<int>(shown->node_ids.size()) : 0;
 }
 
-void MargenRspGraphView::set_loop_weight(float p_loop_weight) {
-	const float clamped = Math::clamp(p_loop_weight, 0.0f, 1.0f);
-	if (loop_weight == clamped) {
-		return;
-	}
-	loop_weight = clamped;
-	regenerate_if_ready();
+int MargenRspGraphView::get_edge_count() const {
+	const Layer *shown = shown_layer();
+	return shown != nullptr ? static_cast<int>(shown->constraints.size()) : 0;
 }
 
-float MargenRspGraphView::get_loop_weight() const {
-	return loop_weight;
+int MargenRspGraphView::get_layer_count() const {
+	return static_cast<int>(layers.size());
 }
 
-void MargenRspGraphView::set_auto_generate(bool p_auto_generate) {
-	auto_generate = p_auto_generate;
-}
-
-bool MargenRspGraphView::get_auto_generate() const {
-	return auto_generate;
-}
-
-Vector2 MargenRspGraphView::margen_layout_to_canvas(const MargenVec2 &p) const {
-	// Margen layout XY: +Y north. Godot canvas: +Y down.
+Vector2 MargenRspGraphView::to_canvas(const MargenVec2 &p) const {
+	// Margen XY: +Y north. Godot canvas: +Y down. Scaling happens at draw time.
 	return Vector2(p.x, -p.y);
 }
 
 Vector2 MargenRspGraphView::project_display_center() const {
-	// The 2D editor's display bounding box is the project window size with its
-	// top-left at world (0,0). get_viewport_rect() is the editor canvas, not that box.
 	ProjectSettings *settings = ProjectSettings::get_singleton();
 	int width = 1152;
 	int height = 648;
 	if (settings != nullptr) {
 		width = settings->get_setting("display/window/size/viewport_width", 1152);
 		height = settings->get_setting("display/window/size/viewport_height", 648);
-		if (width <= 0) {
-			width = 1152;
-		}
-		if (height <= 0) {
-			height = 648;
-		}
 	}
-	return Vector2(static_cast<float>(width) * 0.5f, static_cast<float>(height) * 0.5f);
-}
-
-void MargenRspGraphView::center_on_display() {
-	set_position(project_display_center());
+	return Vector2(static_cast<float>(width > 0 ? width : 1152) * 0.5f,
+			static_cast<float>(height > 0 ? height : 648) * 0.5f);
 }
 
 void MargenRspGraphView::clear_graph() {
-	node_ids.clear();
-	parent_ids.clear();
-	constraints.clear();
-	layout_positions.clear();
-	doorways.clear();
-	cells.clear();
+	positions.clear();
+	parents.clear();
+	layers.clear();
+	center = Vector2();
 	queue_redraw();
 }
 
 void MargenRspGraphView::generate() {
+	const float degrees_to_radians = static_cast<float>(Math_PI) / 180.0f;
+	MargenRspGraphConfig config{};
+	config.design = design;
+	config.subdivisions = subdivisions;
+	config.loop_weight = loop_weight;
+	config.orientation_jitter = orientation_jitter_degrees * degrees_to_radians;
+	config.gap = gap;
+	config.angle_tolerance = angle_tolerance_degrees * degrees_to_radians;
+
 	MargenRspGraph *handle = nullptr;
-	const MargenStatus status = margen_generate_rsp_skeletal(seed, subdivisions, loop_weight, &handle);
-	if (status != MARGEN_OK || handle == nullptr) {
+	if (margen_generate_rsp_graph(seed, &config, &handle) != MARGEN_OK || handle == nullptr) {
 		const char *err = margen_last_error();
-		UtilityFunctions::push_error(
-				"MargenRspGraphView: margen_generate_rsp_skeletal failed: ",
+		UtilityFunctions::push_error("MargenRspGraphView: margen_generate_rsp_graph failed: ",
 				err != nullptr ? String(err) : String("unknown"));
 		clear_graph();
 		return;
 	}
 
-	const uint32_t *raw_nodes = nullptr;
+	const uint32_t *ids = nullptr;
 	const uint32_t *raw_parents = nullptr;
-	const MargenRspConstraint *raw_constraints = nullptr;
-	const MargenVec2 *raw_layout = nullptr;
+	const int32_t *levels = nullptr;
+	const MargenVec2 *raw_positions = nullptr;
 	size_t node_count = 0;
-	size_t constraint_count = 0;
-	size_t layout_count = 0;
-	const MargenStatus bulk_status = margen_rsp_graph_bulk(
-			handle,
-			&raw_nodes,
-			&raw_parents,
-			&node_count,
-			&raw_constraints,
-			&constraint_count,
-			&raw_layout,
-			&layout_count);
-	if (bulk_status != MARGEN_OK || raw_nodes == nullptr || raw_parents == nullptr || raw_layout == nullptr) {
+	size_t layer_count = 0;
+	const uint32_t *node_offsets = nullptr;
+	const uint32_t *node_counts = nullptr;
+	const uint32_t *layer_node_ids = nullptr;
+	const uint32_t *constraint_offsets = nullptr;
+	const uint32_t *constraint_counts = nullptr;
+	const MargenRspConstraint *layer_constraints = nullptr;
+	if (margen_rsp_graph_nodes(handle, &ids, &raw_parents, &levels, &raw_positions, &node_count) != MARGEN_OK
+			|| margen_rsp_graph_layers(handle, &layer_count, &node_offsets, &node_counts, &layer_node_ids,
+					   &constraint_offsets, &constraint_counts, &layer_constraints) != MARGEN_OK) {
 		const char *err = margen_last_error();
-		UtilityFunctions::push_error(
-				"MargenRspGraphView: margen_rsp_graph_bulk failed: ",
+		UtilityFunctions::push_error("MargenRspGraphView: reading the RSP graph failed: ",
 				err != nullptr ? String(err) : String("unknown"));
 		margen_rsp_graph_free(handle);
 		clear_graph();
 		return;
 	}
 
-	const MargenVec2 *raw_doorways = nullptr;
-	const uint32_t *raw_cell_offsets = nullptr;
-	const uint32_t *raw_cell_counts = nullptr;
-	const MargenVec2 *raw_cell_vertices = nullptr;
-	size_t doorway_count = 0;
-	size_t cell_count = 0;
-	size_t cell_vertex_count = 0;
-	const MargenStatus geometry_status = margen_rsp_graph_geometry(
-			handle,
-			&raw_doorways,
-			&doorway_count,
-			&raw_cell_offsets,
-			&raw_cell_counts,
-			&cell_count,
-			&raw_cell_vertices,
-			&cell_vertex_count);
-	if (geometry_status != MARGEN_OK || doorway_count != constraint_count || cell_count != node_count) {
-		const char *err = margen_last_error();
-		UtilityFunctions::push_error(
-				"MargenRspGraphView: margen_rsp_graph_geometry failed: ",
-				err != nullptr ? String(err) : String("inconsistent counts"));
-		margen_rsp_graph_free(handle);
-		clear_graph();
-		return;
+	positions.clear();
+	parents.clear();
+	Vector2 low(0.0f, 0.0f);
+	Vector2 high(0.0f, 0.0f);
+	for (size_t i = 0; i < node_count; ++i) {
+		const Vector2 p = to_canvas(raw_positions[i]);
+		positions[ids[i]] = p;
+		parents[ids[i]] = raw_parents[i];
+		low = i == 0 ? p : low.min(p);
+		high = i == 0 ? p : high.max(p);
 	}
-
-	node_ids.assign(raw_nodes, raw_nodes + node_count);
-	parent_ids.assign(raw_parents, raw_parents + node_count);
-	constraints.assign(raw_constraints, raw_constraints + constraint_count);
-	layout_positions.clear();
-	layout_positions.reserve(layout_count);
-	for (size_t i = 0; i < layout_count; ++i) {
-		layout_positions.push_back(margen_layout_to_canvas(raw_layout[i]));
+	center = (low + high) * 0.5f;
+	layers.clear();
+	layers.resize(layer_count);
+	for (size_t k = 0; k < layer_count; ++k) {
+		const uint32_t *nodes_begin = layer_node_ids + node_offsets[k];
+		layers[k].node_ids.assign(nodes_begin, nodes_begin + node_counts[k]);
+		const MargenRspConstraint *constraints_begin = layer_constraints + constraint_offsets[k];
+		layers[k].constraints.assign(constraints_begin, constraints_begin + constraint_counts[k]);
 	}
-	doorways.clear();
-	doorways.reserve(doorway_count);
-	for (size_t i = 0; i < doorway_count; ++i) {
-		doorways.push_back(margen_layout_to_canvas(raw_doorways[i]));
-	}
-	cells.clear();
-	cells.reserve(cell_count);
-	for (size_t i = 0; i < cell_count; ++i) {
-		PackedVector2Array outline;
-		const size_t offset = raw_cell_offsets[i];
-		const size_t count = raw_cell_counts[i];
-		for (size_t k = 0; k < count && offset + k < cell_vertex_count; ++k) {
-			outline.push_back(margen_layout_to_canvas(raw_cell_vertices[offset + k]));
-		}
-		if (count > 0 && offset < cell_vertex_count) {
-			outline.push_back(margen_layout_to_canvas(raw_cell_vertices[offset]));
-		}
-		cells.push_back(outline);
-	}
-
 	margen_rsp_graph_free(handle);
-	center_on_display();
+	set_position(project_display_center());
 	queue_redraw();
 }
 
 void MargenRspGraphView::_draw() {
+	const Layer *shown = shown_layer();
+	if (shown == nullptr) {
+		return;
+	}
 	const Color node_fill(0.2f, 0.55f, 0.85f);
 	const Color node_outline(0.05f, 0.15f, 0.3f);
-	const Color edge_color(0.85f, 0.85f, 0.9f);
 	const Color label_color(0.95f, 0.95f, 0.98f);
-	const Color cell_color(0.6f, 0.65f, 0.75f, 0.35f);
-	constexpr float radius = 27.0f;
-	constexpr int font_size = 16;
+	const Color edge_neutral(0.85f, 0.85f, 0.9f);
+	const Color edge_warm(1.0f, 0.65f, 0.2f);
+	const Color edge_broken(0.95f, 0.15f, 0.15f);
+	const Color intent_color(0.4f, 0.9f, 0.95f, 0.8f);
+	const float radius = Math::max(3.0f, 0.25f * display_scale * gap);
+	const float tolerance = angle_tolerance_degrees * static_cast<float>(Math_PI) / 180.0f;
+	const int font_size = static_cast<int>(Math::clamp(radius * 0.6f, 8.0f, 18.0f));
 	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 
-	for (const PackedVector2Array &outline : cells) {
-		if (outline.size() >= 2) {
-			draw_polyline(outline, cell_color, 1.0f, true);
-		}
-	}
+	auto at = [&](uint32_t id) { return (positions.at(id) - center) * display_scale; };
 
-	for (size_t edge = 0; edge < constraints.size(); ++edge) {
-		const MargenRspConstraint &constraint = constraints[edge];
-		int subject_index = -1;
-		int reference_index = -1;
-		for (size_t i = 0; i < node_ids.size(); ++i) {
-			if (node_ids[i] == constraint.subject) {
-				subject_index = static_cast<int>(i);
-			}
-			if (node_ids[i] == constraint.reference) {
-				reference_index = static_cast<int>(i);
-			}
-		}
-		if (subject_index < 0 || reference_index < 0) {
+	for (const MargenRspConstraint &c : shown->constraints) {
+		if (positions.count(c.subject) == 0 || positions.count(c.reference) == 0) {
 			continue;
 		}
-		if (subject_index >= static_cast<int>(layout_positions.size())
-				|| reference_index >= static_cast<int>(layout_positions.size())) {
-			continue;
+		const Vector2 from = at(c.reference);
+		const Vector2 to = at(c.subject);
+		// Intended direction in canvas space (margen +Y north is canvas -Y).
+		const Vector2 intended(std::cos(c.angle), -std::sin(c.angle));
+		const Vector2 drawn = to - from;
+		float deviation = 0.0f;
+		if (drawn.length() > 1e-6f) {
+			deviation = std::fabs(intended.angle_to(drawn.normalized()));
 		}
-		const Vector2 from = layout_positions[reference_index];
-		const Vector2 to = layout_positions[subject_index];
-		if (edge < doorways.size()) {
-			// Two segments through the doorway on the shared cell wall.
-			draw_line(from, doorways[edge], edge_color, 2.0f, true);
-			draw_line(doorways[edge], to, edge_color, 2.0f, true);
-		} else {
-			draw_line(from, to, edge_color, 2.0f, true);
+		const float ratio = tolerance > 0.0f ? deviation / tolerance : 0.0f;
+		Color color = edge_neutral;
+		if (ratio > 1.0f + 1e-3f) {
+			color = edge_broken;
+		} else if (ratio > 0.5f) {
+			color = edge_neutral.lerp(edge_warm, (ratio - 0.5f) * 2.0f);
 		}
+		draw_line(from, to, color, 2.0f, true);
+		// Intended direction: a short tick from the reference.
+		draw_line(from, from + intended * (radius * 1.8f), intent_color, 2.0f, true);
 	}
 
-	for (size_t i = 0; i < node_ids.size() && i < layout_positions.size(); ++i) {
-		const Vector2 center = layout_positions[i];
+	for (uint32_t id : shown->node_ids) {
+		if (positions.count(id) == 0) {
+			continue;
+		}
+		const Vector2 center = at(id);
 		draw_circle(center, radius, node_fill);
 		draw_arc(center, radius, 0.0, Math_TAU, 32, node_outline, 2.0f, true);
 		if (!font.is_valid()) {
 			continue;
 		}
-		String label = String::num_int64(node_ids[i]);
-		if (i < parent_ids.size() && parent_ids[i] != UINT32_MAX) {
+		String label = String::num_int64(id);
+		const auto parent = parents.find(id);
+		if (parent != parents.end() && parent->second != UINT32_MAX) {
 			label += ":";
-			label += String::num_int64(parent_ids[i]);
+			label += String::num_int64(parent->second);
 		}
 		const Vector2 text_size = font->get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0f, font_size);
-		draw_string(
-				font,
-				center + Vector2(-text_size.x * 0.5f, text_size.y * 0.25f),
-				label,
-				HORIZONTAL_ALIGNMENT_LEFT,
-				-1.0f,
-				font_size,
-				label_color);
+		draw_string(font, center + Vector2(-text_size.x * 0.5f, text_size.y * 0.25f), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1.0f, font_size, label_color);
 	}
 }
