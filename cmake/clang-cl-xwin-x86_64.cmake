@@ -1,7 +1,7 @@
 # clang-cl + xwin CRT/SDK toolchain for Linux → Windows x86_64 MSVC GDExtension builds.
 # Expects XWIN_CACHE_DIR (default /opt/cargo-xwin). cargo-xwin stores the splat at
 # ${XWIN_CACHE_DIR}/xwin/{crt,sdk}. Helper tools (clang-cl, lld-link, llvm-lib) on PATH.
-# Rebuild the marloth-win image if the splat is missing — do not download at build time.
+# Rebuild the marloth-godot-windows image if the splat is missing — do not download at build time.
 
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)
@@ -20,7 +20,7 @@ elseif(EXISTS "${_XWIN_BASE}/crt" AND EXISTS "${_XWIN_BASE}/sdk")
 else()
 	message(FATAL_ERROR
 		"Xwin CRT/SDK missing under ${_XWIN_BASE} (expected ${_XWIN_BASE}/xwin/crt). "
-		"Rebuild the marloth-win image (do not download CRT/SDK at build time).")
+		"Rebuild the marloth-godot-windows image (do not download CRT/SDK at build time).")
 endif()
 
 set(CMAKE_C_COMPILER clang-cl CACHE FILEPATH "")

@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MARLOTH_ROOT="${MARLOTH_ROOT:-${ROOT}/../marloth}"
+# The Marloth Rogue game checkout (sibling marloth-rogue-godot unless MARLOTH_ROOT is set).
+MARLOTH_ROOT="${MARLOTH_ROOT:-${ROOT}/../marloth-rogue-godot}"
 ADDON_BIN="${MARLOTH_ROOT}/addons/margen/bin"
 # linux | windows | all (default: install whatever is present)
 PLATFORM="${PLATFORM:-all}"

@@ -24,13 +24,13 @@ Diagnostics: stderr/Godot warnings on library init (`margen_godot: library_init 
 
 ## Build
 
-**Dev container (recommended):** Reopen this repo in [`.devcontainer/`](.devcontainer/) — Rust, Python 3, CMake, Ninja, and `build-essential` live here so marloth/margen images stay lean. The container mounts sibling **`margen`** at `/workspaces/margen`. For Windows natives, prefer Marloth’s **`marloth-win`** service via `./scripts/devcontainer.sh windows-build` from the attached **`marloth`** session (compose-network HTTP agent → cargo-xwin / clang-cl / `windows-msvc`).
+**Dev container (recommended):** Reopen this repo in [`.devcontainer/`](.devcontainer/) — Rust, Python 3, CMake, Ninja, and `build-essential` live here so marloth/margen images stay lean. The container mounts sibling **`margen`** at `/workspaces/margen`. For Windows natives, use the Marloth game's **`marloth-godot-windows`** image (cargo-xwin / clang-cl / `windows-msvc`); the game's Windows build runs `TARGET=windows ./scripts/build.sh` there.
 
 ```bash
 git submodule update --init --recursive   # also runs as postCreateCommand
 ./scripts/build.sh                        # Linux .so
 TARGET=windows ./scripts/build.sh         # Windows .dll (needs cargo-xwin + xwin CRT/SDK)
-./scripts/install-to-marloth.sh           # optional: copy natives into marloth addons/
+./scripts/install-to-marloth.sh           # optional: copy natives into ../marloth-rogue-godot addons/
 ```
 
 Link against **margen-ffi** (`libmargen_ffi` / `margen_ffi.dll`) and include margen’s [`include/margen.h`](../margen/include/margen.h).

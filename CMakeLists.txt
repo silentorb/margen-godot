@@ -14,7 +14,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 	set(MARGEN_FFI_PROFILE "debug")
 endif()
 
-# Honor CARGO_TARGET_DIR when set (marloth-win isolates from bind-mounted margen/target).
+# Honor CARGO_TARGET_DIR when set (marloth-godot-windows isolates from bind-mounted margen/target).
 set(_MARGEN_CARGO_TARGET_ROOT "${MARGEN_ROOT}/target")
 if(DEFINED ENV{CARGO_TARGET_DIR} AND NOT "$ENV{CARGO_TARGET_DIR}" STREQUAL "")
 	set(_MARGEN_CARGO_TARGET_ROOT "$ENV{CARGO_TARGET_DIR}")

@@ -24,7 +24,7 @@ This repo’s [`.devcontainer/`](.devcontainer/) image holds the **focused** thi
 - Python 3 (godot-cpp binding generation)
 - Rust 1.88 (build sibling **`margen`** `margen_ffi`)
 
-**Reopen in Container** on the **margen-godot** folder (not the marloth workspace root). The container bind-mounts `../margen` at `/workspaces/margen` and sets `MARGEN_ROOT`. Rebuild the image after Dockerfile changes.
+**Reopen in Container** on the **margen-godot** folder (not the game or workbench root). The container bind-mounts `../margen` at `/workspaces/margen` and sets `MARGEN_ROOT`. Rebuild the image after Dockerfile changes.
 
 ## Prerequisites (host / manual)
 
@@ -55,20 +55,13 @@ Environment overrides:
 
 ## Build (Windows natives)
 
-Cross-compile via Marloth’s **`marloth-win`** image (cargo-xwin + clang-cl + pre-cached xwin CRT/SDK). From the attached Marloth session:
-
-```bash
-# Prefer: triggers marloth-win HTTP agent on the compose network
-./scripts/devcontainer.sh windows-build
-```
-
-Or inside `marloth-win` / with the toolchain on PATH:
+Cross-compile in the Marloth game's **`marloth-godot-windows`** image (cargo-xwin + clang-cl + pre-cached xwin CRT/SDK); the game's Windows build does this for you. By hand, inside that image or with the toolchain on PATH:
 
 ```bash
 TARGET=windows ./scripts/build.sh
 ```
 
-Requires `XWIN_CACHE_DIR` (default `/opt/cargo-xwin`) from the **marloth-win** image — do not download the CRT/SDK at build time. Rebuild `marloth-win` if the cache is missing.
+Requires `XWIN_CACHE_DIR` (default `/opt/cargo-xwin`) from the **marloth-godot-windows** image — do not download the CRT/SDK at build time. Rebuild that image if the cache is missing.
 
 ## Install into Marloth
 
@@ -78,7 +71,7 @@ After building:
 ./scripts/install-to-marloth.sh
 ```
 
-This copies built libraries into marloth’s `addons/margen/bin/` (the checked-in `.gdextension` already has Marloth-relative paths).
+This copies built libraries into the game’s `addons/margen/bin/` (sibling `../marloth-rogue-godot`, or `MARLOTH_ROOT`) (the checked-in `.gdextension` already has Marloth-relative paths).
 
 ## Layout
 

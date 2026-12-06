@@ -42,7 +42,7 @@ case "${TARGET}" in
 		fi
 		if ! command -v cargo-xwin >/dev/null 2>&1 && ! cargo xwin --help >/dev/null 2>&1; then
 			echo "cargo-xwin is required for TARGET=windows." >&2
-			echo "Rebuild the marloth-win image (cargo-xwin + xwin CRT/SDK are image-only)." >&2
+			echo "Rebuild the marloth-godot-windows image (cargo-xwin + xwin CRT/SDK are image-only)." >&2
 			exit 1
 		fi
 		if [[ -z "${XWIN_CACHE_DIR:-}" ]]; then
@@ -54,7 +54,7 @@ case "${TARGET}" in
 			:
 		else
 			echo "Xwin CRT/SDK missing under ${XWIN_CACHE_DIR} (expected ${XWIN_CACHE_DIR}/xwin/crt)." >&2
-			echo "Rebuild the marloth-win image — do not download CRT/SDK at build time." >&2
+			echo "Rebuild the marloth-godot-windows image — do not download CRT/SDK at build time." >&2
 			exit 1
 		fi
 
